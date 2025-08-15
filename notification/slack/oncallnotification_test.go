@@ -63,4 +63,66 @@ func TestRenderOnCallNotification(t *testing.T) {
 
 		assert.Equal(t, "<foo.url|foo.name> is on-call for <schedule.url|schedule.name>", renderOnCallNotificationMessage(msg, nil))
 	})
+
+	t.Run("with end time", func(t *testing.T) {
+		msg := notification.ScheduleOnCallUsers{
+			ScheduleName: "schedule.name",
+			ScheduleURL:  "schedule.url",
+			Users: []notification.User{
+				{ID: "slack.1", Name: "slack.1.name", URL: "slack.1.url", EndTime: "2025-08-15T16:00:00Z"},
+			},
+		}
+
+		result := renderOnCallNotificationMessage(msg, map[string]string{
+			"slack.1": "slack.1.SLACKID",
+		})
+
+		// The exact format will depend on the server's timezone, so we just check that the end time is included
+		assert.Contains(t, result, "<@slack.1.SLACKID> (until ")
+		assert.Contains(t, result, "2025-08-15")
+		assert.Contains(t, result, "16:00")
+		assert.Contains(t, result, "is on-call for <schedule.url|schedule.name>")
+	})
+
+	t.Run("multiple users with end time", func(t *testing.T) {
+		msg := notification.ScheduleOnCallUsers{
+			ScheduleName: "schedule.name",
+			ScheduleURL:  "schedule.url",
+			Users: []notification.User{
+				{ID: "slack.1", Name: "slack.1.name", URL: "slack.1.url", EndTime: "2025-08-15T16:00:00Z"},
+				{ID: "slack.2", Name: "slack.2.name", URL: "slack.2.url", EndTime: "2025-08-15T16:00:00Z"},
+			},
+		}
+
+		result := renderOnCallNotificationMessage(msg, map[string]string{
+			"slack.1": "slack.1.SLACKID",
+			"slack.2": "slack.2.SLACKID",
+		})
+
+		// Check that both users have the end time included
+		assert.Contains(t, result, "<@slack.1.SLACKID> (until ")
+		assert.Contains(t, result, "<@slack.2.SLACKID> (until ")
+		assert.Contains(t, result, "are on-call for <schedule.url|schedule.name>")
+	})
+
+	t.Run("mixed users with and without end time", func(t *testing.T) {
+		msg := notification.ScheduleOnCallUsers{
+			ScheduleName: "schedule.name",
+			ScheduleURL:  "schedule.url",
+			Users: []notification.User{
+				{ID: "slack.1", Name: "slack.1.name", URL: "slack.1.url", EndTime: "2025-08-15T16:00:00Z"},
+				{ID: "slack.2", Name: "slack.2.name", URL: "slack.2.url"}, // No end time
+			},
+		}
+
+		result := renderOnCallNotificationMessage(msg, map[string]string{
+			"slack.1": "slack.1.SLACKID",
+			"slack.2": "slack.2.SLACKID",
+		})
+
+		// Check that only the first user has the end time included
+		assert.Contains(t, result, "<@slack.1.SLACKID> (until ")
+		assert.Contains(t, result, "<@slack.2.SLACKID>")
+		assert.NotContains(t, result, "<@slack.2.SLACKID> (until")
+	})
 }

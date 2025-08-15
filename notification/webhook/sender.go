@@ -64,9 +64,10 @@ type POSTDataVerification struct {
 
 // POSTDataOnCallUser represents User fields in outgoing on call notification.
 type POSTDataOnCallUser struct {
-	ID   string
-	Name string
-	URL  string
+	ID      string
+	Name    string
+	URL     string
+	EndTime string `json:",omitempty"` // ISO8601 formatted timestamp when the shift ends (optional)
 }
 
 // POSTDataOnCallNotification represents fields in outgoing on call notification.
@@ -140,7 +141,12 @@ func (s *Sender) SendMessage(ctx context.Context, msg notification.Message) (*no
 		// changes.
 		users := make([]POSTDataOnCallUser, len(m.Users))
 		for i, u := range m.Users {
-			users[i] = POSTDataOnCallUser(u)
+			users[i] = POSTDataOnCallUser{
+				ID:      u.ID,
+				Name:    u.Name,
+				URL:     u.URL,
+				EndTime: u.EndTime,
+			}
 		}
 		payload = POSTDataOnCallNotification{
 			AppName:      cfg.ApplicationName(),

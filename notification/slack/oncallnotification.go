@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/slack-go/slack/slackutilsx"
 	"github.com/target/goalert/notification"
@@ -62,17 +63,28 @@ func renderOnCallNotificationMessage(msg notification.ScheduleOnCallUsers, userS
 
 	var userLinks []string
 	for _, u := range msg.Users {
+		var userStr string
 		var subjectID string
 		if userSlackIDs != nil {
 			subjectID = userSlackIDs[u.ID]
 		}
 		if subjectID == "" {
 			// fallback to a link to the GoAlert user
-			userLinks = append(userLinks, fmt.Sprintf("<%s|%s>", slackutilsx.EscapeMessage(u.URL), slackutilsx.EscapeMessage(u.Name)))
-			continue
+			userStr = fmt.Sprintf("<%s|%s>", slackutilsx.EscapeMessage(u.URL), slackutilsx.EscapeMessage(u.Name))
+		} else {
+			userStr = fmt.Sprintf("<@%s>", slackutilsx.EscapeMessage(subjectID))
 		}
 
-		userLinks = append(userLinks, fmt.Sprintf("<@%s>", slackutilsx.EscapeMessage(subjectID)))
+		// Add end time if available
+		if u.EndTime != "" {
+			t, err := time.Parse(time.RFC3339, u.EndTime)
+			if err == nil {
+				// Format as "until 2025-08-15 12:00 EDT"
+				userStr = fmt.Sprintf("%s (until %s)", userStr, t.Format("2006-01-02 15:04 MST"))
+			}
+		}
+
+		userLinks = append(userLinks, userStr)
 	}
 
 	if len(userLinks) == 0 {

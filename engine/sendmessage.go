@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/pkg/errors"
@@ -150,11 +151,16 @@ func (p *Engine) sendMessage(ctx context.Context, msg *message.Message) (*notifi
 
 		var onCallUsers []notification.User
 		for _, u := range users {
-			onCallUsers = append(onCallUsers, notification.User{
+			user := notification.User{
 				Name: u.Name,
 				ID:   u.ID,
 				URL:  p.cfg.ConfigSource.Config().CallbackURL("/users/" + u.ID),
-			})
+			}
+			// Add EndTime if available
+			if u.EndTime != nil {
+				user.EndTime = u.EndTime.Format(time.RFC3339)
+			}
+			onCallUsers = append(onCallUsers, user)
 		}
 
 		notifMsg = notification.ScheduleOnCallUsers{

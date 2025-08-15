@@ -20,8 +20,9 @@ import (
 
 // ScheduleOnCallUser represents a currently on-call user for a schedule.
 type ScheduleOnCallUser struct {
-	ID   string
-	Name string
+	ID      string
+	Name    string
+	EndTime *time.Time // When the user's shift ends (nil if no end time)
 }
 
 // ServiceOnCallUser represents a currently on-call user for a service.
@@ -96,7 +97,14 @@ func NewStore(ctx context.Context, db *sql.DB, ruleStore *rule.Store, schedStore
 			order by step.step_number, oc.start_time
 		`),
 		onCallUsersSchedule: p.P(`
-			SELECT s.user_id, u.name
+			SELECT 
+				s.user_id, 
+				u.name,
+				(SELECT MIN(end_time) 
+				 FROM schedule_on_call_users 
+				 WHERE schedule_id = $1 
+				   AND end_time IS NOT NULL 
+				   AND end_time > NOW()) as next_handoff
 			FROM schedule_on_call_users s
 			JOIN users u ON u.id = s.user_id
 			WHERE s.schedule_id = $1 AND s.end_time IS NULL
@@ -183,11 +191,16 @@ func (s *Store) OnCallUsersBySchedule(ctx context.Context, scheduleID string) ([
 	defer rows.Close()
 
 	var result []ScheduleOnCallUser
+	var nextHandoff sqlutil.NullTime
 	for rows.Next() {
 		var u ScheduleOnCallUser
-		err = rows.Scan(&u.ID, &u.Name)
+		err = rows.Scan(&u.ID, &u.Name, &nextHandoff)
 		if err != nil {
 			return nil, fmt.Errorf("scan on-call user entry #%d for schedule '%s': %w", len(result), scheduleID, err)
+		}
+		// All users in this query share the same next handoff time (since it's querying the minimum future end time for the schedule)
+		if nextHandoff.Valid {
+			u.EndTime = &nextHandoff.Time
 		}
 
 		result = append(result, u)

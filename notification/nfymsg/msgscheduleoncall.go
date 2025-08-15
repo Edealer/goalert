@@ -2,9 +2,10 @@ package nfymsg
 
 // User provides information about a user for notifications.
 type User struct {
-	ID   string
-	Name string
-	URL  string
+	ID      string
+	Name    string
+	URL     string
+	EndTime string // ISO8601 formatted timestamp when the shift ends (optional)
 }
 
 // ScheduleOnCallUsers is a Message that indicates which users are
